@@ -1,0 +1,9 @@
+<!--
+  IL2CPP managed stripping drops assemblies nothing references. The define-gated analytics
+  integrations register themselves via [RuntimeInitializeOnLoadMethod], so without this file the
+  Firebase backend is stripped and no game event reaches Firebase. com.quang.services.analytics
+  0.5.2+ fixes this inside the package (AlwaysLinkAssembly); keep this file as a safety net.
+-->
+<linker>
+  <assembly fullname="Quang.Analytics.Integration.Firebase" preserve="all"/>
+</linker>
