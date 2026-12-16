@@ -215,6 +215,7 @@ namespace UI
 
         /// <summary>
         /// Dọn sạch bàn: chuyển mượt màu nền camera gameplay sang màu kế tiếp trong _bgColors (xoay vòng).
+        /// Perfect Clear trong tutorial lần đầu không đổi nền (giữ màu đầu tiên).
         /// Dùng màu nền camera vì UICamera là Overlay camera (URP stack) nên mọi Image trong UI đều che board.
         /// </summary>
         private void HandlePerfectClear(int bonus, Vector3 worldPos)
@@ -222,9 +223,22 @@ namespace UI
             Camera cam = Camera.main;
             if (cam == null || _bgColors == null || _bgColors.Length == 0) return;
 
-            bgColorIndex = (bgColorIndex + 1) % _bgColors.Length;
+            bool tutorialActive = boundSession != null && boundSession.IsTutorialActive;
+            int next = NextBgColorIndex(bgColorIndex, _bgColors.Length, tutorialActive);
+            if (next == bgColorIndex) return; // tutorial: không đổi nền
+            bgColorIndex = next;
             bgColorTween?.Kill();
             bgColorTween = cam.DOColor(_bgColors[bgColorIndex], _bgFadeDuration);
+        }
+
+        /// <summary>
+        /// Index màu nền sau một lần Perfect Clear: đang tutorial thì giữ nguyên (nền vẫn màu đầu), còn lại thì xoay vòng
+        /// </summary>
+        public static int NextBgColorIndex(int current, int count, bool tutorialActive)
+        {
+            if (count <= 0) return 0;
+            if (tutorialActive) return current;
+            return (current + 1) % count;
         }
 
         /// <summary>

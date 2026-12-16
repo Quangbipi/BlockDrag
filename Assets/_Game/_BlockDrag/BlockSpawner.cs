@@ -52,6 +52,10 @@ namespace Gameplay.BlockDrag
         [Tooltip("Thời gian chờ (giây) trước khi kích hoạt Game Over để đợi animation phá hàng hoàn tất")]
         [SerializeField] private float gameOverDelay = 0.35f;
 
+        [Header("Tutorial")]
+        [Tooltip("Tutorial lần đầu vào gameplay (để trống = không có tutorial)")]
+        [SerializeField] private TutorialController tutorial;
+
         // Events
         public event System.Action OnOutOfMoves;
         public event System.Action OnGameOver;
@@ -80,6 +84,7 @@ namespace Gameplay.BlockDrag
 
         public bool IsGameOver => isGameOver;
         public bool CanRevive => !reviveUsed;
+        public bool IsTutorialActive => tutorial != null && tutorial.IsActive;
 
         private SpawnSettings Settings
         {
@@ -154,7 +159,16 @@ namespace Gameplay.BlockDrag
 
             CreateSpawnSlots();
             baselineCaptured = false;
-            SpawnNewHand();
+            if (tutorial != null && tutorial.ShouldRun())
+            {
+                // Chụp mốc HighScore ngay để hand thật đầu tiên tính độ khó với điểm đã có sau tutorial
+                CaptureRunBaseline();
+                tutorial.Begin();
+            }
+            else
+            {
+                SpawnNewHand();
+            }
             CheckPlacementsAndGameOver();
         }
 
@@ -326,6 +340,11 @@ namespace Gameplay.BlockDrag
             awaitingRevive = false;
             reviveUsed = false;
 
+            if (tutorial != null)
+            {
+                tutorial.Cancel();
+            }
+
             if (blockGrid != null)
             {
                 blockGrid.ResetBoard();
@@ -466,8 +485,7 @@ namespace Gameplay.BlockDrag
             int currentScore = score.CurrentScore;
             if (!baselineCaptured)
             {
-                runBaselineHighScore = score.HighScore;
-                baselineCaptured = true;
+                CaptureRunBaseline();
                 currentScore = 0;
             }
 
@@ -475,7 +493,40 @@ namespace Gameplay.BlockDrag
             belowRecord = DifficultyCurve.IsBelowRecord(currentScore, runBaselineHighScore, Settings);
         }
 
-        private void SpawnShapeAt(Transform slot, ShapeVariant variant)
+        /// <summary>
+        /// Chụp HighScore đầu ván làm mốc độ khó
+        /// </summary>
+        private void CaptureRunBaseline()
+        {
+            IScoreService score = Locator.Score;
+            if (score == null) return;
+            runBaselineHighScore = score.HighScore;
+            baselineCaptured = true;
+        }
+
+        /// <summary>
+        /// Tutorial: sinh đúng 1 khối vào slot giữa (khay phải đang trống). Trả về khối vừa sinh.
+        /// </summary>
+        public BlockShape SpawnTutorialShape(BlockShapeData data)
+        {
+            if (spawnSlots == null || data == null) return null;
+
+            Transform slot = spawnSlots[SlotCount / 2];
+            if (slot.childCount > 0) return null;
+
+            usedSkins.Clear();
+            return SpawnShapeAt(slot, new ShapeVariant(data, BlockRotation.Rot_0));
+        }
+
+        /// <summary>
+        /// Skin ngẫu nhiên từ palette (dùng cho block lấp sẵn của tutorial), không trùng skin đang dùng trên tay
+        /// </summary>
+        public BlockSkin PickRandomSkin()
+        {
+            return PickSkin(null);
+        }
+
+        private BlockShape SpawnShapeAt(Transform slot, ShapeVariant variant)
         {
             BlockShapeData shapeData = variant.Data;
 
@@ -519,6 +570,8 @@ namespace Gameplay.BlockDrag
                 dragHandler.SetOrigin(newShapeObj.transform.position, newShapeObj.transform.localScale);
                 dragHandler.DragScale = 1f;
             }
+
+            return shapeComp;
         }
 
         /// <summary>
@@ -542,7 +595,7 @@ namespace Gameplay.BlockDrag
                 paletteWarningLogged = true;
                 Debug.LogWarning("[BlockSpawner] Chưa có BlockColorPaletteSO (hoặc list rỗng) trong DataManager, dùng màu của BlockShapeData.");
             }
-            return BlockSkin.FromColor(data.shapeColor);
+            return BlockSkin.FromColor(data != null ? data.shapeColor : Color.white);
         }
     }
 }

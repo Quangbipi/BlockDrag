@@ -74,6 +74,12 @@ namespace Gameplay.BlockDrag
 
         public Vector3 LastPlacedCenterPosition { get; private set; }
 
+        /// <summary>
+        /// Bộ lọc vị trí đặt thêm vào luật board (vd. tutorial chỉ cho đặt ở ô mục tiêu). null = không lọc.
+        /// Không ảnh hưởng CanShapeBePlacedAnywhere (kiểm tra game over).
+        /// </summary>
+        public System.Func<BlockShape, Vector2Int, bool> PlacementFilter { get; set; }
+
         // Runtime variables
         protected GameObject[,] gridCells;
         protected GameObject[,] occupiedBlocks; // GameObject hiển thị tại mỗi ô; luật chiếm ô nằm ở board
@@ -150,7 +156,24 @@ namespace Gameplay.BlockDrag
 
         protected virtual void Start()
         {
-            GenerateGrid();
+            EnsureGenerated();
+        }
+
+        /// <summary>
+        /// Grid đã được sinh (ô nền + board) trong lần chạy này
+        /// </summary>
+        public bool IsGenerated { get; private set; }
+
+        /// <summary>
+        /// Sinh grid nếu chưa sinh. Dùng khi cần board sẵn sàng trước Start của grid (vd. tutorial lấp ô ở Start của spawner),
+        /// tránh GenerateGrid ở Start xoá mất block đã đặt.
+        /// </summary>
+        public void EnsureGenerated()
+        {
+            if (!IsGenerated)
+            {
+                GenerateGrid();
+            }
         }
 
         /// <summary>
@@ -237,6 +260,7 @@ namespace Gameplay.BlockDrag
             gridCells = new GameObject[rows, cols];
             occupiedBlocks = new GameObject[rows, cols];
             board = new BlockBoard(rows, cols);
+            IsGenerated = true;
             EnsureIndicatorRoot();
 
             float step = cellSize + spacing;
@@ -485,7 +509,60 @@ namespace Gameplay.BlockDrag
         /// </summary>
         public bool CanPlaceShape(BlockShape shape, Vector2Int baseCoord)
         {
-            return Board.CanPlace(shape, baseCoord);
+            return Board.CanPlace(shape, baseCoord)
+                && (PlacementFilter == null || PlacementFilter(shape, baseCoord));
+        }
+
+        /// <summary>
+        /// Lấp sẵn các ô bằng block tĩnh (vd. bàn tutorial): đăng ký vào board, không bắn event, không phá hàng.
+        /// Bỏ qua ô ngoài bàn hoặc đã bị chiếm.
+        /// </summary>
+        public void PlaceStaticBlocks(IReadOnlyList<Vector2Int> cells, GameObject blockPrefab, System.Func<BlockSkin> skinPicker)
+        {
+            if (cells == null || blockPrefab == null) return;
+
+            if (occupiedBlocks == null)
+            {
+                occupiedBlocks = new GameObject[Mathf.Max(1, maxRow), Mathf.Max(1, maxColumn)];
+            }
+
+            for (int i = 0; i < cells.Count; i++)
+            {
+                int r = cells[i].x;
+                int c = cells[i].y;
+                if (!Board.IsInside(r, c) || Board.IsOccupied(r, c)) continue;
+
+                GameObject blockObj = Instantiate(blockPrefab, transform);
+                blockObj.transform.position = GetCellWorldPosition(r, c);
+
+                var sr = blockObj.GetComponent<SpriteRenderer>();
+                if (sr != null)
+                {
+                    // Đổi sprite trước khi scale vì scale tính theo sprite.bounds
+                    BlockSkin skin = skinPicker != null ? skinPicker() : BlockSkin.FromColor(Color.white);
+                    if (skin.HasSprite)
+                    {
+                        sr.sprite = skin.sprite;
+                        sr.color = Color.white;
+                    }
+                    else
+                    {
+                        sr.color = skin.color;
+                    }
+                    sr.sortingOrder = 2;
+                }
+
+                ApplyScale(blockObj, cellSize);
+
+                var col = blockObj.GetComponent<Collider2D>();
+                if (col != null)
+                {
+                    col.enabled = false;
+                }
+
+                occupiedBlocks[r, c] = blockObj;
+                Board.SetOccupied(r, c, true);
+            }
         }
 
         /// <summary>

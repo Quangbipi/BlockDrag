@@ -21,6 +21,11 @@ namespace Gameplay.BlockDrag
         private int activeFingerId = MouseId;
         private bool hasActiveHandler;
 
+        /// <summary>Input kéo khối được bật (true) / tắt (false), vd. GameSceneFlow tắt khi Home/Setting đang mở</summary>
+        public event System.Action<bool> OnInputEnabledChanged;
+
+        public bool IsInputEnabled => isActiveAndEnabled;
+
         private void Awake()
         {
             if (targetFrameRate > 0)
@@ -140,6 +145,11 @@ namespace Gameplay.BlockDrag
             activeFingerId = MouseId;
         }
 
+        private void OnEnable()
+        {
+            OnInputEnabledChanged?.Invoke(true);
+        }
+
         private void OnDisable()
         {
             if (hasActiveHandler && activeHandler != null)
@@ -147,6 +157,8 @@ namespace Gameplay.BlockDrag
                 activeHandler.CancelDrag();
             }
             ClearActive();
+            // Bắn sau CancelDrag: OnEndDragEvent của khối có thể hiện lại bàn tay tutorial, event này phải ẩn nó sau cùng
+            OnInputEnabledChanged?.Invoke(false);
         }
     }
 }

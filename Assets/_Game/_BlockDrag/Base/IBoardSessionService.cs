@@ -14,6 +14,9 @@ namespace Quang.Base
         /// <summary>The run has not used its revive yet.</summary>
         bool CanRevive { get; }
 
+        /// <summary>The first-play tutorial is running (its board and single shape are in play).</summary>
+        bool IsTutorialActive { get; }
+
         /// <summary>No shape in the tray fits. UI either offers a revive or calls <see cref="ConfirmGameOver"/>.</summary>
         event Action OnOutOfMoves;
 

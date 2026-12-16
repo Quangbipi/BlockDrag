@@ -68,6 +68,26 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void LogTutorialComplete_SendsDesignEventWithScore()
+        {
+            var analytics = new RecordingAnalytics();
+
+            BlockDragAnalytics.LogTutorialComplete(analytics, 150);
+
+            Assert.AreEqual(1, analytics.Events.Count);
+            var e = analytics.Events[0];
+            Assert.AreEqual("tutorial_complete", e.name);
+            Assert.AreEqual(AnalyticsCategory.Design, e.category);
+            Assert.AreEqual(150, e.parameters["score"]);
+        }
+
+        [Test]
+        public void LogTutorialComplete_NullAnalytics_DoesNotThrow()
+        {
+            Assert.DoesNotThrow(() => BlockDragAnalytics.LogTutorialComplete(null, 0));
+        }
+
+        [Test]
         public void Log_WhenServiceNull_DoesNotThrow()
         {
             Assert.DoesNotThrow(() => BlockDragAnalytics.LogGameLose(null, 1, 1));

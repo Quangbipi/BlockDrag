@@ -5,13 +5,15 @@ using UnityEngine;
 namespace Gameplay.BlockDrag
 {
     /// <summary>
-    /// Event gameplay gửi qua Locator.Analytics: thua ván (game_lose) và mốc combo chia hết cho 5 (combo_milestone).
+    /// Event gameplay gửi qua Locator.Analytics: thua ván (game_lose), mốc combo chia hết cho 5 (combo_milestone)
+    /// và hoàn thành tutorial lần đầu (tutorial_complete).
     /// </summary>
     [AddComponentMenu("Gameplay/Block Drag Analytics")]
     public class BlockDragAnalytics : MonoBehaviour
     {
         public const string GameLoseEvent = "game_lose";
         public const string ComboMilestoneEvent = "combo_milestone";
+        public const string TutorialCompleteEvent = "tutorial_complete";
         public const string ParamScore = "score";
         public const string ParamHighScore = "high_score";
         public const string ParamCombo = "combo";
@@ -21,6 +23,9 @@ namespace Gameplay.BlockDrag
 
         [Tooltip("Tham chiếu BlockSpawner (tự tìm nếu để trống)")]
         [SerializeField] private BlockSpawner blockSpawner;
+
+        [Tooltip("Tham chiếu TutorialController (tự tìm nếu để trống)")]
+        [SerializeField] private TutorialController tutorial;
 
         private readonly ComboMilestoneTracker comboTracker = new ComboMilestoneTracker();
         private readonly List<int> milestoneBuffer = new List<int>();
@@ -35,6 +40,10 @@ namespace Gameplay.BlockDrag
             {
                 blockSpawner = FindObjectOfType<BlockSpawner>();
             }
+            if (tutorial == null)
+            {
+                tutorial = FindObjectOfType<TutorialController>();
+            }
         }
 
         private void OnEnable()
@@ -47,6 +56,10 @@ namespace Gameplay.BlockDrag
             {
                 blockSpawner.OnGameOver += HandleGameOver;
             }
+            if (tutorial != null)
+            {
+                tutorial.OnTutorialCompleted += HandleTutorialCompleted;
+            }
         }
 
         private void OnDisable()
@@ -58,6 +71,10 @@ namespace Gameplay.BlockDrag
             if (blockSpawner != null)
             {
                 blockSpawner.OnGameOver -= HandleGameOver;
+            }
+            if (tutorial != null)
+            {
+                tutorial.OnTutorialCompleted -= HandleTutorialCompleted;
             }
         }
 
@@ -75,6 +92,19 @@ namespace Gameplay.BlockDrag
             if (scoreManager == null) return;
             int score = scoreManager.CurrentScore;
             LogGameLose(Locator.Analytics, score, Mathf.Max(scoreManager.HighScore, score));
+        }
+
+        private void HandleTutorialCompleted()
+        {
+            LogTutorialComplete(Locator.Analytics, scoreManager != null ? scoreManager.CurrentScore : 0);
+        }
+
+        public static void LogTutorialComplete(IAnalyticsService analytics, int score)
+        {
+            analytics?.LogEvent(TutorialCompleteEvent, AnalyticsCategory.Design, new Dictionary<string, object>
+            {
+                { ParamScore, score }
+            });
         }
 
         public static void LogGameLose(IAnalyticsService analytics, int score, int highScore)

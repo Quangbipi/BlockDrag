@@ -23,6 +23,7 @@ namespace Tests.EditMode
             public int RestartCount;
             public bool IsGameOver => false;
             public bool CanRevive => false;
+            public bool IsTutorialActive => false;
             public event Action OnOutOfMoves { add { } remove { } }
             public event Action OnGameOver { add { } remove { } }
             public event Action OnRevived { add { } remove { } }
